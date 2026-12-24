@@ -1,0 +1,27 @@
+{
+  "total_words": 69515,
+  "shard_mode": "tl_poj_initial_consonant_with_palatal_ts_tsh",
+  "shards": {
+    "p": 3945,
+    "ph": 1850,
+    "m": 724,
+    "b": 2735,
+    "t": 6836,
+    "th": 2979,
+    "n": 627,
+    "l": 3623,
+    "k": 8322,
+    "kh": 3428,
+    "ng": 567,
+    "g": 1644,
+    "ts": 3327,
+    "tsi": 3439,
+    "tsh": 2538,
+    "tshi": 2361,
+    "s": 7108,
+    "j": 885,
+    "h": 5953,
+    "zero": 6623,
+    "OTHER": 1
+  }
+}

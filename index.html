@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>台日大辭典｜線上檢索</title>
+<style>
+  :root {
+    --bg: #f7f5f0; --card: #ffffff; --ink: #222629; --muted: #6c757d;
+    --line: #e6e1d7; --accent: #2c5f4d; --accent-soft: #e9f2ee;
+    --amber: #a8621c; --amber-soft: #fdf4ea; --blue: #2f5d8a; --blue-soft: #eaf1f8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Iansui", "Noto Sans TC", "TW-Sung", "HanaMinB", "BabelStone Han", "PingFang TC", "Microsoft JhengHei", sans-serif; background: var(--bg); color: var(--ink); line-height: 1.7; }
+  .container { max-width: 760px; margin: 0 auto; padding: 36px 24px 64px; }
+  header { text-align: center; margin-bottom: 26px; }
+  .brand { font-size: 26px; font-weight: 700; color: var(--accent); letter-spacing: 1px; margin-bottom: 6px; }
+  .subtitle { font-size: 13.5px; color: var(--muted); margin: 0 0 22px; }
+  .search-wrap { display: flex; gap: 10px; max-width: 620px; margin: 0 auto 12px; }
+  .search-input { flex: 1; background: var(--card); border: 1.5px solid #d5cec0; border-radius: 12px; padding: 0 16px; display: flex; align-items: center; }
+  .search-input input { border: none; background: transparent; width: 100%; height: 46px; font-size: 15.5px; outline: none; color: var(--ink); font-family: inherit; }
+  .btn-search { background: var(--accent); color: #fff; border: none; padding: 0 24px; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; font-family: inherit; }
+  .status { font-size: 13px; color: var(--muted); text-align: center; margin-bottom: 18px; min-height: 20px; }
+  .entry-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px 26px 16px; margin-bottom: 16px; }
+  .entry-top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+  .entry-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .headword { font-size: 24px; font-weight: 700; }
+  .pron { font-size: 15px; color: var(--accent); font-weight: 600; }
+  .pron-tl { font-size: 13px; color: var(--muted); }
+  .page-badge { font-size: 11.5px; color: var(--muted); background: var(--bg); padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+  .meta-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .tag { font-size: 12px; padding: 2px 9px; border-radius: 6px; background: var(--bg); color: var(--muted); }
+  .tag.topic { background: var(--accent-soft); color: var(--accent); }
+  .tag.pos { background: var(--blue-soft); color: var(--blue); }
+  .tag.wen { background: var(--amber-soft); color: var(--amber); }
+  .def { font-size: 15px; margin: 0 0 8px; white-space: pre-wrap; }
+  .example { font-size: 13.5px; color: #4f565d; padding-left: 12px; border-left: 3px solid #ddd5c5; margin: 8px 0 6px; white-space: pre-wrap; }
+  .card-actions { display: flex; gap: 14px; margin-top: 12px; padding-top: 8px; border-top: 1px solid #f0ece3; font-size: 12.5px; }
+  .action-btn { background: none; border: none; padding: 0; font-size: 12.5px; color: var(--muted); cursor: pointer; font-family: inherit; }
+  .action-btn:hover { color: var(--accent); }
+
+  .pron-kana { font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", "Iansui", "Noto Sans TC", sans-serif; font-size: 16px; color: #5b4636; margin-left: 6px; letter-spacing: 0.5px; }
+  .kana-tone { display: inline-block; width: 0.55em; height: 0.9em; vertical-align: middle; margin: 0 1px; color: #a8621c; }
+  .kana-sm { font-size: 0.72em; vertical-align: -0.05em; }
+
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Iansui&family=Noto+Sans+TC:wght@400;600;700&family=Noto+Sans+JP:wght@400;600&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="container">
+  <header>
+    <div class="brand">台日大辭典</div>
+    <p class="subtitle">依台羅／白話字聲母分片載入（含 ts/tsi、tsh/tshi 細分）（支援 ch/ts、o͘/oo、ⁿ/nn、無調輸入與華語釋義）</p>
+    <div class="search-wrap">
+      <div class="search-input">
+        <input id="q" type="text" placeholder="輸入關鍵字，例：tsit lang、一人、紅菜、lâng…" />
+      </div>
+      <button class="btn-search" id="btnSearch">查詢</button>
+    </div>
+  </header>
+  <div class="status" id="status">輸入關鍵字後按查詢（支援即時載入 69,515 筆詞條）</div>
+  <section id="results"></section>
+</div>
+<script type="module">
+import { normalizeTaiwanesePinyin } from "./taijit_search_normalizer.js";
+
+const cache = new Map();
+
+const KANA_TONE_SVG = {
+  // 常音 2,3,4,5,7,8
+  "\u{1AFF0}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><line x1="8" y1="2" x2="2" y2="14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  "\u{1AFF1}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><line x1="2" y1="2" x2="8" y2="14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  "\u{1AFF2}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><ellipse cx="5" cy="9" rx="2.6" ry="1.8" transform="rotate(-25 5 9)" fill="currentColor"/></svg>',
+  "\u{1AFF3}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><polyline points="7.5,2 2.5,8 7.5,14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  "\u{1AFF5}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><line x1="5" y1="2" x2="5" y2="14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  "\u{1AFF6}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><ellipse cx="5" cy="9" rx="2.6" ry="1.8" transform="rotate(25 5 9)" fill="currentColor"/></svg>',
+  // 鼻音 1,2,3,4,5,7,8
+  "\u{1AFF7}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><line x1="5" y1="2" x2="5" y2="11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="5" cy="13" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+  "\u{1AFF8}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><path d="M8,2 Q3,7 4,11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="4.5" cy="13" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+  "\u{1AFF9}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><path d="M2,2 Q7,7 6,11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="5.5" cy="13" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+  "\u{1AFFA}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><ellipse cx="5" cy="9" rx="2.6" ry="1.8" transform="rotate(-25 5 9)" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+  "\u{1AFFB}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><polyline points="7.5,2 2.5,8 6,11.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="6.2" cy="13" r="1.7" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+  "\u{1AFFD}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><line x1="5" y1="2" x2="5" y2="14" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><circle cx="5" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+  "\u{1AFFE}": '<svg class="kana-tone" viewBox="0 0 10 16" aria-hidden="true"><ellipse cx="5" cy="9" rx="2.6" ry="1.8" transform="rotate(25 5 9)" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>'
+};
+function renderKana(str) {
+  if (!str) return "";
+  let out = "";
+  for (const ch of str) {
+    if (KANA_TONE_SVG[ch]) out += KANA_TONE_SVG[ch];
+    else if (ch === "\u{1B166}") out += '<small class="kana-sm">ヲ</small>';
+    else out += esc(ch);
+  }
+  return out;
+}
+
+let manifest = null;
+
+function getInitial(sk) {
+  if (!sk) return "OTHER";
+  if (sk.startsWith("tshi")) return "tshi";
+  if (sk.startsWith("tsh")) return "tsh";
+  if (sk.startsWith("tsi")) return "tsi";
+  if (sk.startsWith("ts")) return "ts";
+  if (sk.startsWith("ph")) return "ph";
+  if (sk.startsWith("th")) return "th";
+  if (sk.startsWith("kh")) return "kh";
+  if (sk.startsWith("ng")) return "ng";
+  const ch = sk[0];
+  if ("pmbtnlkgsjh".includes(ch)) return ch;
+  if ("aeiou".includes(ch)) return "zero";
+  return "OTHER";
+}
+
+async function ensureManifest() {
+  if (!manifest) manifest = await (await fetch("./manifest.json")).json();
+  return manifest;
+}
+async function loadShard(key) {
+  if (cache.has(key)) return cache.get(key);
+  const data = await (await fetch(`./shards/${key}.json`)).json();
+  cache.set(key, data);
+  return data;
+}
+function escapeHtml(s) {
+  return (s || "").replace(/[&<>"']/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+}
+
+async function doSearch() {
+  const raw = document.getElementById("q").value.trim();
+  const statusEl = document.getElementById("status");
+  const resultsEl = document.getElementById("results");
+  if (!raw) { resultsEl.innerHTML = ""; statusEl.textContent = "請輸入漢字、拼音或華語關鍵字"; return; }
+  statusEl.textContent = "搜尋中…";
+  const mf = await ensureManifest();
+  const isLatin = /[a-zA-Z]/.test(raw);
+  const normQ = isLatin ? normalizeTaiwanesePinyin(raw) : "";
+  const initKey = isLatin ? getInitial(normQ) : "";
+  const keys = (isLatin && mf.shards[initKey]) ? [initKey] : Object.keys(mf.shards);
+
+  const hits = [];
+  for (const k of keys) {
+    const list = await loadShard(k);
+    for (const w of list) {
+      const ok = isLatin
+        ? (w.sk.includes(normQ) || (w.poj && w.poj.toLowerCase().includes(raw.toLowerCase())) || (w.tl && w.tl.toLowerCase().includes(raw.toLowerCase())))
+        : (w.h.includes(raw) || w.def.includes(raw) || w.ex.includes(raw));
+      if (ok) { hits.push(w); if (hits.length >= 50) break; }
+    }
+    if (hits.length >= 50) break;
+  }
+
+  statusEl.textContent = hits.length >= 50 ? "顯示前 50 筆符合結果（請輸入更精確關鍵字縮小範圍）" : `共找到 ${hits.length} 筆結果`;
+  resultsEl.innerHTML = hits.map(w => {
+    const tags = (w.t || []).map(([dim, num, name]) => {
+      const cls = dim === "主題" ? "topic" : (dim === "詞性" ? "pos" : "");
+      return `<span class="tag ${cls}">${escapeHtml(name)}</span>`;
+    }).join("");
+    const wbTag = w.wb ? `<span class="tag wen">文白異讀</span>` : "";
+    const hmTag = w.hm ? `<span class="tag wen">同形異音：${escapeHtml(w.hm)}</span>` : "";
+    const rvTag = w.rv ? `<span class="tag">待校訂</span>` : "";
+    return `
+      <article class="entry-card">
+        <div class="entry-top-row">
+          <div class="entry-head">
+            <span class="headword">${escapeHtml(w.h)}</span>
+            <span class="pron">${escapeHtml(w.poj)}</span>
+            <span class="pron-tl">TL: ${escapeHtml(w.tl)}</span>
+          </div>
+          ${w.pg ? `<span class="page-badge">頁碼 ${escapeHtml(w.pg)}</span>` : ""}
+        </div>
+        <div class="meta-row">${tags}${wbTag}${hmTag}${rvTag}</div>
+        <p class="def">${escapeHtml(w.def)}</p>
+        ${w.ex ? `<div class="example">${escapeHtml(w.ex)}</div>` : ""}
+        <div class="card-actions">
+          <button class="action-btn" onclick="navigator.clipboard?.writeText('${escapeHtml(w.h)} (${escapeHtml(w.poj)})')">複製詞條</button>
+        </div>
+      </article>`;
+  }).join("");
+}
+
+document.getElementById("btnSearch").addEventListener("click", doSearch);
+document.getElementById("q").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+</script>
+</body>
+</html>
